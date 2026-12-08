@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Data Center</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <pre class="logo">+--[ POCKET DATA CENTER ]--+</pre>
+    <p class="lead">Turn the devices around you into a tiny data center: they split one big math job and finish it together.</p>
+  </header>
+
+  <p id="status" class="status">Loading the job runner...</p>
+
+  <div class="actions">
+    <button id="start" class="big" disabled>[ START THE JOB ]</button>
+  </div>
+
+  <pre id="rack" class="rack" aria-live="polite"></pre>
+  <p id="solo" class="hint" hidden>This data center has one machine. Add a phone below to split the work.</p>
+
+  <!-- Shown on the device that opened the page first. -->
+  <section id="host" hidden>
+    <h2>+ ADD A PHONE</h2>
+    <ol class="steps">
+      <li>
+        <p><b>Step 1.</b> Point your phone's camera at this code and open the link.</p>
+        <div class="qrbox"><canvas id="inviteQr" width="300" height="300" aria-label="Invite code"></canvas></div>
+        <p class="small" id="inviteWait">Preparing an invite...</p>
+        <p><button id="copyInvite" class="mid" disabled>[ COPY INVITE LINK ]</button>
+          <span class="small">(for another tab or computer)</span></p>
+      </li>
+      <li>
+        <p><b>Step 2.</b> The phone then shows a reply code. Bring it back here:</p>
+        <p><button id="scan" class="mid">[ SCAN THE PHONE'S CODE ]</button>
+          <span class="small">(uses this computer's camera)</span></p>
+        <video id="cam" playsinline muted hidden></video>
+        <p class="small">or paste it:</p>
+        <textarea id="answerIn" rows="3" placeholder="paste the reply code here" spellcheck="false" autocomplete="off"></textarea>
+        <p><button id="connect" class="mid">[ CONNECT ]</button></p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- Shown on a device that opened an invite link. -->
+  <section id="join" hidden>
+    <h2>+ JOINING...</h2>
+    <p><b>Last step.</b> Show this reply code to the first device: hold it up to its camera, or copy it and paste it there.</p>
+    <div class="qrbox"><canvas id="answerQr" width="300" height="300" aria-label="Reply code"></canvas></div>
+    <p class="small" id="answerWait">Making a reply code...</p>
+    <textarea id="answerOut" rows="3" readonly spellcheck="false"></textarea>
+    <p><button id="copyAnswer" class="mid" disabled>[ COPY REPLY CODE ]</button>
+       <button id="shareAnswer" class="mid" hidden>[ SEND IT ]</button></p>
+  </section>
+
+  <details class="explain">
+    <summary>What is going on here?</summary>
+    <ul>
+      <li><b>The job:</b> count every prime number below ten billion. A prime can only be divided by 1 and itself, like 2, 3, 5, 7, 11.</li>
+      <li><b>Chunks:</b> the job is cut into 1,000 slices of 10 million numbers. Each device asks for a slice, counts it, hands back the count and asks for the next one. A faster device comes back sooner, so it ends up doing more.</li>
+      <li><b>Share:</b> how much of the finished work each device did.</li>
+      <li><b>Peer to peer:</b> the devices talk straight to each other (WebRTC). No server sees the work or the results.</li>
+      <li><b>The codes:</b> two devices need to swap one address card each to find each other. The QR code carries the first card, the reply code carries the answer. A free public helper (a STUN server) only tells each device its own internet address.</li>
+      <li><b>Honest check:</b> the total is compared with the published count, 455,052,511.</li>
+    </ul>
+  </details>
+  <footer class="small">Runs in your browser. Nothing is stored or uploaded.</footer>
+</main>
+<span id="measure" class="rack" aria-hidden="true">0000000000</span>
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/jsQR.js"></script>
+<script src="wasm_exec.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

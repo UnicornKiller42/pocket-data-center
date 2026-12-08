@@ -1,0 +1,31 @@
+:root { --bg: #050805; --fg: #39ff6a; --dim: #1f8f3d; --amber: #ffb000; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg);
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; }
+main { max-width: 760px; margin: 0 auto; padding: 16px 14px 40px; }
+.logo { margin: 0; font-size: clamp(14px, 4.2vw, 26px); color: var(--amber); white-space: pre; overflow: hidden; }
+.lead { font-size: 17px; line-height: 1.4; margin: 8px 0 12px; }
+.status { color: var(--amber); min-height: 1.3em; margin: 6px 0; }
+.actions { margin: 10px 0; }
+button { font: inherit; background: var(--bg); color: var(--fg); border: 2px solid var(--fg);
+  padding: 10px 14px; }
+button:hover:not(:disabled), button:focus-visible { background: var(--fg); color: var(--bg); outline: none; }
+button:disabled { opacity: .45; }
+button.big { font-size: 22px; font-weight: bold; padding: 16px 22px; width: 100%; }
+button.mid { font-size: 16px; margin: 4px 0; }
+.rack { font-size: clamp(11px, 2.9vw, 15px); line-height: 1.25; white-space: pre; margin: 10px 0; }
+#measure { position: absolute; visibility: hidden; left: -9999px; top: 0; }
+.hint { color: var(--amber); }
+h2 { font-size: 18px; color: var(--amber); margin: 26px 0 6px; }
+.steps { list-style: none; padding: 0; margin: 0; }
+.steps li { border-left: 2px solid var(--dim); padding: 2px 0 6px 12px; margin-bottom: 14px; }
+.qrbox { background: #fff; display: inline-block; padding: 0; line-height: 0; }
+.qrbox canvas { width: min(300px, 80vw); height: auto; image-rendering: pixelated; }
+.small { font-size: 13px; color: var(--dim); }
+textarea { width: 100%; font: inherit; font-size: 12px; background: #000; color: var(--fg);
+  border: 1px solid var(--dim); padding: 8px; word-break: break-all; }
+video { width: min(320px, 90vw); border: 2px solid var(--fg); display: block; margin: 6px 0; }
+video[hidden] { display: none; }
+.explain { margin-top: 26px; font-size: 14px; line-height: 1.45; }
+.explain summary { color: var(--amber); }
+footer { margin-top: 24px; }
