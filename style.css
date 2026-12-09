@@ -29,3 +29,21 @@ video[hidden] { display: none; }
 .explain { margin-top: 26px; font-size: 14px; line-height: 1.45; }
 .explain summary { color: var(--amber); }
 footer { margin-top: 24px; }
+.picker h2 { margin-top: 14px; }
+.jobs { display: grid; gap: 6px; }
+.job { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--dim); padding: 8px 10px; }
+.job:hover { border-color: var(--fg); }
+.job input { margin-top: 4px; accent-color: var(--fg); }
+.job:has(input:checked) { border-color: var(--fg); background: #0a140c; }
+.opts { margin: 10px 0 4px; }
+select, input[type=number] { font: inherit; background: #000; color: var(--fg); border: 1px solid var(--fg); padding: 6px 8px; }
+input[type=number] { width: 11em; }
+.range label { margin-right: 10px; display: inline-block; margin-bottom: 4px; }
+code { color: var(--amber); }
+.code { background: #000; border: 1px solid var(--dim); padding: 10px; margin: 8px 0; white-space: pre-wrap; word-break: break-word; font-size: 13px; max-height: 18em; overflow: auto; }
+.confirm { border: 2px solid var(--amber); padding: 4px 12px 8px; margin: 10px 0; }
+.confirm h2 { margin-top: 8px; }
+.ask { color: var(--amber); font-size: 18px; }
+#fractal { width: 100%; height: auto; border: 1px solid var(--dim); background: #000; image-rendering: pixelated; }
+textarea#customCode { font-size: 13px; word-break: normal; white-space: pre; tab-size: 2; }
+[hidden] { display: none !important; }

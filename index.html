@@ -11,16 +11,73 @@
 <main>
   <header>
     <pre class="logo">+--[ POCKET DATA CENTER ]--+</pre>
-    <p class="lead">Turn the devices around you into a tiny data center: they split one big math job and finish it together.</p>
+    <p class="lead">Turn the devices around you into a tiny data center: they split one big job and finish it together.</p>
   </header>
 
   <p id="status" class="status">Loading the job runner...</p>
+
+  <!-- Shown on a device that was asked to run code from the first device. -->
+  <section id="confirm" class="confirm" hidden>
+    <h2>+ RUN THIS CODE?</h2>
+    <p>The other device wants this device to help by running the function below. It runs in a separate background thread that cannot see this page, but it can use this device's processor, so only say yes if you trust the person on the other device.</p>
+    <pre id="codeView" class="code"></pre>
+    <p class="ask"><b>Run this code from the other device?</b></p>
+    <p><button id="runIt" class="mid">[ YES, RUN IT ]</button> <button id="noRun" class="mid">[ NO ]</button></p>
+  </section>
+
+  <section id="picker" class="picker" hidden>
+    <h2>+ PICK A JOB</h2>
+    <div class="jobs">
+      <label class="job"><input type="radio" name="job" value="primes" checked>
+        <span><b>Count primes</b><br><span class="small">Counts the prime numbers (2, 3, 5, 7, 11... numbers only divisible by 1 and themselves) below a limit.</span></span></label>
+      <label class="job"><input type="radio" name="job" value="pi">
+        <span><b>Estimate pi</b><br><span class="small">Throws random darts at a square. The share that lands inside the circle gives the number pi (3.14159...).</span></span></label>
+      <label class="job"><input type="radio" name="job" value="mandel">
+        <span><b>Draw a fractal</b><br><span class="small">Draws a famous fractal picture. Every device paints tiles, and each tile is tinted by who painted it.</span></span></label>
+      <label class="job"><input type="radio" name="job" value="hash">
+        <span><b>Hash hunt</b><br><span class="small">Tries inputs until one has a fingerprint (a SHA-256 hash) that starts with zeros. More zeros means a longer hunt.</span></span></label>
+      <label class="job"><input type="radio" name="job" value="custom">
+        <span><b>Your own function</b><br><span class="small">Write a small JavaScript function. The devices split a range of numbers, each runs your function on its slices, and the answers are added up.</span></span></label>
+    </div>
+    <div id="opts-primes" class="opts"><label>Count primes below
+      <select id="primeLimit">
+        <option value="10000000">10 million (a blink)</option>
+        <option value="100000000">100 million (a second or two)</option>
+        <option value="1000000000">1 billion (a few seconds)</option>
+        <option value="10000000000" selected>10 billion (the full run)</option>
+      </select></label></div>
+    <div id="opts-pi" class="opts" hidden><label>Throw
+      <select id="piDarts">
+        <option value="100000000">100 million darts (quick)</option>
+        <option value="1000000000" selected>1 billion darts (better estimate)</option>
+      </select></label></div>
+    <div id="opts-mandel" class="opts" hidden><span class="small">A picture of 960 x 600 dots in 360 tiles. Nothing to set.</span></div>
+    <div id="opts-hash" class="opts" hidden><label>Find a hash that starts with
+      <select id="hashZeros">
+        <option value="4">4 zeros (instant)</option>
+        <option value="5">5 zeros (quick)</option>
+        <option value="6" selected>6 zeros (about ten seconds on one device)</option>
+      </select></label></div>
+    <div id="opts-custom" class="opts" hidden>
+      <p class="small">Write a function named <code>work(start, end)</code> that handles the numbers from <code>start</code> up to (not including) <code>end</code> and returns one number. Every answer is added up.</p>
+      <textarea id="customCode" rows="11" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+      <p class="range"><label>from <input id="customFrom" type="number" value="0" min="0" step="1"></label>
+        <label>to <input id="customTo" type="number" value="20000000" min="1" step="1"></label>
+        <button id="resetExample" class="mid" type="button">[ RESET THE EXAMPLE ]</button></p>
+      <p class="small">Another device is asked before it runs your code. A slice that runs longer than 10 seconds stops the run.</p>
+    </div>
+  </section>
 
   <div class="actions">
     <button id="start" class="big" disabled>[ START THE JOB ]</button>
   </div>
 
   <pre id="rack" class="rack" aria-live="polite"></pre>
+  <div id="fractalBox" hidden>
+    <canvas id="fractal" width="960" height="600" aria-label="The fractal picture"></canvas>
+    <p id="legend" class="small"></p>
+    <p><button id="tint" class="mid" type="button">[ TINT BY DEVICE: ON ]</button></p>
+  </div>
   <p id="solo" class="hint" hidden>This data center has one machine. Add a phone below to split the work.</p>
 
   <!-- Shown on the device that opened the page first. -->
@@ -60,12 +117,16 @@
   <details class="explain">
     <summary>What is going on here?</summary>
     <ul>
-      <li><b>The job:</b> count every prime number below ten billion. A prime can only be divided by 1 and itself, like 2, 3, 5, 7, 11.</li>
-      <li><b>Chunks:</b> the job is cut into 1,000 slices of 10 million numbers. Each device asks for a slice, counts it, hands back the count and asks for the next one. A faster device comes back sooner, so it ends up doing more.</li>
+      <li><b>The job:</b> pick one above. Count primes is the original: how many primes are there below ten billion? (A prime can only be divided by 1 and itself.)</li>
+      <li><b>Chunks:</b> a job is cut into slices. Each device asks for a slice, works on it, hands back the answer and asks for the next one. A faster device comes back sooner, so it ends up doing more.</li>
       <li><b>Share:</b> how much of the finished work each device did.</li>
+      <li><b>Pi:</b> a dart that lands inside the quarter circle counts as a hit. Four times the share of hits is pi.</li>
+      <li><b>Fractal:</b> every dot is a number that is repeated through a small formula until it either flies off or stays put. The tile that holds it goes to whichever device is free.</li>
+      <li><b>Hash hunt:</b> a hash is a fixed-size fingerprint of some text. Nobody can aim for a fingerprint that starts with zeros, so the only way is to try inputs ("pocket-0", "pocket-1", ...) until one fits. The hunt ends as soon as any device finds one.</li>
+      <li><b>Your own function:</b> your code is sent to the other device as text. It is shown there and only runs after a yes, in a Web Worker with a time limit.</li>
       <li><b>Peer to peer:</b> the devices talk straight to each other (WebRTC). No server sees the work or the results.</li>
       <li><b>The codes:</b> two devices need to swap one address card each to find each other. The QR code carries the first card, the reply code carries the answer. A free public helper (a STUN server) only tells each device its own internet address.</li>
-      <li><b>Honest check:</b> the total is compared with the published count, 455,052,511.</li>
+      <li><b>Honest check:</b> the prime count is compared with the published count (455,052,511 below ten billion). The pi estimate is shown next to the real pi.</li>
     </ul>
   </details>
   <footer class="small">Runs in your browser. Nothing is stored or uploaded.</footer>

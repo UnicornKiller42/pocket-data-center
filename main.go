@@ -49,6 +49,38 @@ func main() {
 	export(api, "drop", func(a []js.Value) any { job.Drop(a[0].Int()); return nil })
 	export(api, "running", func(a []js.Value) any { return job.Running })
 	export(api, "count", func(a []js.Value) any { return counter.Count(a[0].Int(), a[1].Int()) })
+	export(api, "spec", func(a []js.Value) any {
+		out, _ := json.Marshal(dc.DefaultSpec(a[0].String(), a[1].Int(), a[2].Int()))
+		return string(out)
+	})
+	export(api, "customSpec", func(a []js.Value) any {
+		out, _ := json.Marshal(dc.CustomSpec(a[0].Int(), a[1].Int()))
+		return string(out)
+	})
+	// configure swaps in a new kind of job and keeps the devices in the rack.
+	export(api, "configure", func(a []js.Value) any {
+		var s dc.Spec
+		if err := json.Unmarshal([]byte(a[0].String()), &s); err != nil {
+			return 0
+		}
+		job.Configure(s)
+		return job.Chunks
+	})
+	// work does one chunk of a preset job: kind, hash zeros, chunk, lo, hi.
+	export(api, "work", func(a []js.Value) any {
+		r := counter.Work(a[0].String(), a[1].Int(), a[2].Int(), a[3].Int(), a[4].Int())
+		return map[string]any{"n": r.N, "data": r.Data}
+	})
+	export(api, "doneValue", func(a []js.Value) any {
+		return job.DoneValue(a[0].Int(), a[1].Int(), a[2].Float(), a[3].String(), a[4].Float())
+	})
+	export(api, "fail", func(a []js.Value) any { job.Fail(a[0].String(), a[1].Float()); return nil })
+	export(api, "sitOut", func(a []js.Value) any { job.SitOut(a[0].Int()); return nil })
+	export(api, "who", func(a []js.Value) any { return job.Who(a[0].Int()) })
+	export(api, "mandelInfo", func(a []js.Value) any {
+		return map[string]any{"cols": dc.MandelCols, "rows": dc.MandelRows, "tile": dc.MandelTile}
+	})
+	export(api, "hashInput", func(a []js.Value) any { return dc.HashInput(a[0].Int()) })
 	export(api, "snapshot", func(a []js.Value) any {
 		out, _ := json.Marshal(job.Snapshot(a[0].Float()))
 		return string(out)

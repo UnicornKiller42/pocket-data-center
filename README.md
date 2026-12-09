@@ -1,31 +1,73 @@
 # Pocket Data Center
 
 Turn the devices around you into a tiny data center. Open the page on a
-laptop, scan the code with a phone, and the two split one big math job:
-counting every prime number below ten billion.
+laptop, scan the code with a phone, and the two split one big job: count
+primes, estimate pi, draw a fractal, hunt for a hash, or run a function
+you wrote yourself.
 
 ## Try it
 
-1. Open the page on a computer. It already works alone: press
-   **START THE JOB** and watch the one-unit rack count.
+1. Open the page on a computer. It already works alone: pick a job and
+   press **START THE JOB** to watch the one-unit rack work.
 2. To add a phone, scan the QR code with the phone's camera and open the
    link.
 3. The phone shows a reply code. Hold it up to the computer's camera with
    **SCAN THE PHONE'S CODE**, or copy it on the phone and paste it on the
    computer, then press **CONNECT**.
-4. Press **START THE JOB** on either device. Each device shows up as a
-   unit in the ASCII rack with its share of the work, its speed and a
-   progress bar. At the end the combined count is checked against the
-   published answer, 455,052,511.
+4. Press **START THE JOB** on either device. The first device's job
+   picker decides what runs. Each device shows up as a unit in the ASCII
+   rack with its share of the work, its speed and a progress bar, and the
+   total time is shown at the end.
 
 Two tabs on one computer work too: use **COPY INVITE LINK** and open it in
 a second tab.
 
+## The jobs
+
+| Job | What it does | Result |
+| --- | --- | --- |
+| Count primes | Counts the primes below 10 million, 100 million, 1 billion or 10 billion (the default). | The total, checked against the published count. |
+| Estimate pi | Throws 100 million or 1 billion random darts at a square; the share inside the quarter circle gives pi. | The estimate next to the real pi. |
+| Draw a fractal | Paints a 960 x 600 picture of the Mandelbrot set in 360 tiles of 40 x 40 dots. | The picture on the first device. Each tile is tinted and labelled (`U1`, `U2`...) by the device that painted it; a button switches the tint off. |
+| Hash hunt | Tries `pocket-0`, `pocket-1`... until the SHA-256 of one starts with 4, 5 or 6 zeros. | The input and its hash. The hunt ends as soon as any device finds one. |
+| Your own function | You write a JavaScript function `work(start, end)` that returns a number. The range you choose is split into at most 100 slices, handed out to the devices, and the answers are added up. | The sum. |
+
+The prime count, the darts, the fractal tiles and the hash search are
+written in Go and compiled to WebAssembly. Only your own function is
+JavaScript.
+
+### Running your own function
+
+- The function runs in a Web Worker, away from the page, one slice at a
+  time.
+- A slice that runs longer than 10 seconds (for example an endless loop)
+  stops the whole run with a message. So does an error, or an answer that
+  is not a number.
+- Another device never runs your code on its own. It shows the code and
+  asks **Run this code from the other device?** first. If the answer is
+  no, that device sits the run out and the others carry on.
+- Only say yes to code from someone you trust. A Web Worker can use the
+  device's processor and make network requests.
+
+Example (it is prefilled): count the numbers whose digits add up to 10.
+
+```js
+function work(start, end) {
+  let count = 0;
+  for (let n = start; n < end; n++) {
+    let sum = 0;
+    for (let m = n; m > 0; m = Math.floor(m / 10)) sum += m % 10;
+    if (sum === 10) count++;
+  }
+  return count;
+}
+```
+
 ## How it works
 
-- **The job** is cut into 1,000 chunks of 10 million numbers. Each device
-  asks for a chunk, counts the primes in it with a segmented sieve, hands
-  back the count and asks for the next one. A faster device comes back
+- **A job** is cut into chunks (the full prime run is 1,000 chunks of 10
+  million numbers). Each device asks for a chunk, works on it, hands back
+  the answer and asks for the next one. A faster device comes back
   sooner, so it ends up doing more. If a device leaves, its unfinished
   chunks go back in the queue.
 - **The math, the queue and the rack drawing** are written in Go and

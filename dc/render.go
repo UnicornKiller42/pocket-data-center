@@ -35,8 +35,17 @@ func Render(s State, you, width int) string {
 
 	b.WriteString(rule)
 	split("POCKET DATA CENTER", fmt.Sprintf("%d unit%s", len(s.Units), plural(len(s.Units))))
-	line("job: count primes below " + Commas(s.N))
-	line(fmt.Sprintf("in %d chunks of %s numbers", s.Chunks, Commas(s.ChunkSize)))
+	if s.Title == "" { // a state written by hand, the way earlier pages did
+		s.Title = "count primes below " + Commas(s.N)
+		s.Detail = fmt.Sprintf("in %d chunks of %s numbers", s.Chunks, Commas(s.ChunkSize))
+	}
+	for i, l := range wrapWords("job: "+s.Title, inner) {
+		if i > 0 {
+			l = "     " + l
+		}
+		line(l)
+	}
+	line(s.Detail)
 	b.WriteString(rule)
 
 	barWidth := inner - 6
@@ -47,6 +56,8 @@ func Render(s State, you, width int) string {
 		}
 		status := "[IDLE]"
 		switch {
+		case u.SitOut:
+			status = "[SAT OUT]"
 		case !u.Online:
 			status = "[OFFLINE]"
 		case u.Busy > 0:
@@ -57,7 +68,11 @@ func Render(s State, you, width int) string {
 		if s.Done > 0 {
 			share = float64(u.Done) * 100 / float64(s.Done)
 		}
-		line(fmt.Sprintf("    share %5.1f%%  %5.1f chunks/s  %d done", share, u.Rate, u.Done))
+		noun := s.Noun
+		if noun == "" {
+			noun = "chunks"
+		}
+		line(fmt.Sprintf("    share %5.1f%%  %5.1f %s/s  %d done", share, u.Rate, noun, u.Done))
 		line("    " + Bar(u.Done, s.Chunks, barWidth))
 		b.WriteString(rule)
 	}
@@ -67,18 +82,23 @@ func Render(s State, you, width int) string {
 	}
 
 	b.WriteString(heavy)
-	split("ALL", fmt.Sprintf("%d/%d chunks", s.Done, s.Chunks))
+	noun := s.Noun
+	if noun == "" {
+		noun = "chunks"
+	}
+	split("ALL", fmt.Sprintf("%d/%d %s", s.Done, s.Chunks, noun))
 	line("    " + Bar(s.Done, s.Chunks, barWidth))
-	line("primes found: " + Commas(s.Total))
-	switch {
-	case s.Finished && s.Known > 0 && s.Known == s.Total:
-		line("known answer: " + Commas(s.Known) + "  [MATCH]")
-	case s.Finished && s.Known > 0:
-		line("known answer: " + Commas(s.Known) + "  [WRONG]")
-	case s.Known > 0:
-		line("known answer: " + Commas(s.Known))
+	for _, l := range resultLines(s) {
+		line(l)
+	}
+	if s.Error != "" {
+		for _, l := range wrapWords("stopped: "+s.Error, inner) {
+			line(l)
+		}
 	}
 	switch {
+	case s.Error != "":
+		line(fmt.Sprintf("stopped after %.1f s", s.Seconds))
 	case s.Finished:
 		line(fmt.Sprintf("done in %.1f s", s.Seconds))
 	case s.Running:
@@ -131,4 +151,34 @@ func plural(n int) string {
 		return ""
 	}
 	return "s"
+}
+
+// wrapWords breaks text into lines of at most width characters, at
+// spaces where it can.
+func wrapWords(text string, width int) []string {
+	var out []string
+	cur := ""
+	for _, w := range strings.Fields(text) {
+		for len(w) > width {
+			if cur != "" {
+				out = append(out, cur)
+				cur = ""
+			}
+			out = append(out, w[:width])
+			w = w[width:]
+		}
+		switch {
+		case cur == "":
+			cur = w
+		case len(cur)+1+len(w) <= width:
+			cur += " " + w
+		default:
+			out = append(out, cur)
+			cur = w
+		}
+	}
+	if cur != "" {
+		out = append(out, cur)
+	}
+	return out
 }
