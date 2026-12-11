@@ -11,7 +11,7 @@
 <main>
   <header>
     <pre class="logo">+--[ POCKET DATA CENTER ]--+</pre>
-    <p class="lead">Turn the devices around you into a tiny data center: they split one big job and finish it together.</p>
+    <p class="lead">Turn the devices around you into a tiny data center: they split one big job and finish it together. On one computer, local workers split that job across its cores.</p>
   </header>
 
   <p id="status" class="status">Loading the job runner...</p>
@@ -72,24 +72,38 @@
     <button id="start" class="big" disabled>[ START THE JOB ]</button>
   </div>
 
+  <section id="local" class="local" hidden>
+    <h2>+ LOCAL CLUSTER</h2>
+    <p id="localNote" class="small"></p>
+    <div class="localbtns">
+      <button id="addLocal" class="mid" type="button">[ + ADD LOCAL WORKER ]</button>
+      <button id="runTwo" class="mid" type="button">[ RUN WITH 2 WORKERS ]</button>
+    </div>
+  </section>
+
   <pre id="rack" class="rack" aria-live="polite"></pre>
   <div id="fractalBox" hidden>
     <canvas id="fractal" width="960" height="600" aria-label="The fractal picture"></canvas>
     <p id="legend" class="small"></p>
     <p><button id="tint" class="mid" type="button">[ TINT BY DEVICE: ON ]</button></p>
   </div>
-  <p id="solo" class="hint" hidden>This data center has one machine. Add a phone below to split the work.</p>
+  <p id="solo" class="hint" hidden>This data center has one machine. Add a local worker above, or a phone below, to split the work.</p>
 
   <!-- Shown on the device that opened the page first. -->
   <section id="host" hidden>
     <h2>+ ADD A PHONE</h2>
     <ol class="steps">
       <li>
-        <p><b>Step 1.</b> Point your phone's camera at this code and open the link.</p>
-        <div class="qrbox"><canvas id="inviteQr" width="300" height="300" aria-label="Invite code"></canvas></div>
-        <p class="small" id="inviteWait">Preparing an invite...</p>
-        <p><button id="copyInvite" class="mid" disabled>[ COPY INVITE LINK ]</button>
-          <span class="small">(for another tab or computer)</span></p>
+        <p><b>Step 1.</b> Point your phone's camera at this code and open the link, or copy the pairing link beside it.</p>
+        <div class="pairrow">
+          <div class="qrbox"><canvas id="inviteQr" width="300" height="300" aria-label="Invite code"></canvas></div>
+          <div class="pairside">
+            <p class="small" id="inviteWait">Preparing an invite...</p>
+            <button id="copyInvite" class="mid" type="button" disabled>[ COPY PAIRING LINK ]</button>
+            <button id="copyCode" class="mid" type="button" disabled>[ COPY PAIRING CODE ]</button>
+            <p class="small">The link opens this page already joining, including in another tab. The code is that same invite without the page address in front.</p>
+          </div>
+        </div>
       </li>
       <li>
         <p><b>Step 2.</b> The phone then shows a reply code. Bring it back here:</p>
@@ -107,11 +121,15 @@
   <section id="join" hidden>
     <h2>+ JOINING...</h2>
     <p><b>Last step.</b> Show this reply code to the first device: hold it up to its camera, or copy it and paste it there.</p>
-    <div class="qrbox"><canvas id="answerQr" width="300" height="300" aria-label="Reply code"></canvas></div>
-    <p class="small" id="answerWait">Making a reply code...</p>
+    <div class="pairrow">
+      <div class="qrbox"><canvas id="answerQr" width="300" height="300" aria-label="Reply code"></canvas></div>
+      <div class="pairside">
+        <p class="small" id="answerWait">Making a reply code...</p>
+        <button id="copyAnswer" class="mid" type="button" disabled>[ COPY REPLY CODE ]</button>
+        <button id="shareAnswer" class="mid" type="button" hidden>[ SEND IT ]</button>
+      </div>
+    </div>
     <textarea id="answerOut" rows="3" readonly spellcheck="false"></textarea>
-    <p><button id="copyAnswer" class="mid" disabled>[ COPY REPLY CODE ]</button>
-       <button id="shareAnswer" class="mid" hidden>[ SEND IT ]</button></p>
   </section>
 
   <details class="explain">
@@ -119,6 +137,7 @@
     <ul>
       <li><b>The job:</b> pick one above. Count primes is the original: how many primes are there below ten billion? (A prime can only be divided by 1 and itself.)</li>
       <li><b>Chunks:</b> a job is cut into slices. Each device asks for a slice, works on it, hands back the answer and asks for the next one. A faster device comes back sooner, so it ends up doing more.</li>
+      <li><b>Local workers:</b> the buttons above the rack start extra cores in this browser. They run the same job runner and show their own share and speed. Throughput at the bottom of the rack is the combined speed. A phone can still join with the code below.</li>
       <li><b>Share:</b> how much of the finished work each device did.</li>
       <li><b>Pi:</b> a dart that lands inside the quarter circle counts as a hit. Four times the share of hits is pi.</li>
       <li><b>Fractal:</b> every dot is a number that is repeated through a small formula until it either flies off or stays put. The tile that holds it goes to whichever device is free.</li>

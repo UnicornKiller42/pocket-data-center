@@ -178,6 +178,29 @@ func TestRestartClearsResults(t *testing.T) {
 	}
 }
 
+func TestRenderShowsShareSpeedAndThroughput(t *testing.T) {
+	j := NewJob(1_000_000, 100_000)
+	a := j.AddUnit("laptop")
+	b := j.AddUnit("local 2")
+	if idle := Render(j.Snapshot(0), a, 64); !strings.Contains(idle, "throughput 0.0 chunks/s") {
+		t.Fatalf("idle rack missing throughput:\n%s", idle)
+	}
+	j.Start(0)
+	c1, ok1 := j.Next(a, 1000)
+	c2, ok2 := j.Next(b, 1000)
+	if !ok1 || !ok2 {
+		t.Fatal("both units should get a chunk")
+	}
+	j.Done(a, c1.Index, 1, 2000)
+	j.Done(b, c2.Index, 1, 2000)
+	out := Render(j.Snapshot(2000), a, 34)
+	for _, want := range []string{"share", "50.0%", "chunks/s", "throughput 2.0 chunks/s", "local 2"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("render missing %q:\n%s", want, out)
+		}
+	}
+}
+
 func TestRenderIsASCIIAndFits(t *testing.T) {
 	j := NewJob(1_000_000, 100_000)
 	a := j.AddUnit("laptop")

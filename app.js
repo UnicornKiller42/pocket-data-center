@@ -279,8 +279,10 @@ function hostStateJson() { return pdc.snapshot(now()); }
 // ---------- host: owns the queue ----------
 
 const peers = new Map(); // unit id -> { ch, inFlight, ready }
+const locals = new Map(); // unit id -> { worker, ready, busy, token, timer }
 let localBusy = false, lastBroadcast = 0, broadcastTimer = 0;
 let curSpec = null, curCode = "", hostRunner = null, runId = 0;
+let spawning = false, nextLocalNumber = 2;
 
 function hostState() { return pdc.snapshot(now()); }
 
@@ -302,11 +304,12 @@ function updateHostText(s) {
   $("solo").hidden = online > 1;
   $("start").disabled = s.running;
   setPickerLocked(s.running);
-  if (s.running) setStatus("Working... every device is working on its own chunks.");
+  if (s.running) setStatus("Working... every unit is working on its own chunks.");
   else if (s.finished || s.error) setStatus(doneText(s));
-  else setStatus(online > 1 ? `${online} devices are linked. Pick a job and press start.` : "Ready. Pick a job and press start, or add a phone first.");
+  else setStatus(online > 1 ? `${online} units are in the rack. Pick a job and press start.` : "Ready. Pick a job and press start, or add a local worker or a phone.");
   $("start").textContent = s.running ? "[ WORKING... ]" : (s.finished || s.error) ? "[ RUN IT AGAIN ]" : "[ START THE JOB ]";
   if (s.kind === "mandel") drawLegend();
+  refreshLocal();
 }
 
 function setPickerLocked(locked) {
@@ -367,6 +370,155 @@ function announceJob(id) {
   p.inFlight = 0;
 }
 
+function localCap() {
+  const cores = navigator.hardwareConcurrency || 2;
+  return Math.max(1, Math.min(7, cores - 1));
+}
+
+function refreshLocal() {
+  const extra = locals.size;
+  const total = extra + 1;
+  let note = extra === 0
+    ? "One worker is in this tab. Add a local worker to split the job across cores on this computer. A phone can still join below."
+    : total + " workers on this computer: this tab plus " + extra + " local " + (extra === 1 ? "worker" : "workers") + ". Each line in the rack is one worker's share and speed; throughput at the bottom is their combined speed.";
+  if (extra >= localCap()) note += " Every spare core is already in the rack.";
+  $("localNote").textContent = note;
+  $("addLocal").disabled = spawning || extra >= localCap();
+  $("runTwo").disabled = spawning || pdc.running();
+}
+
+function feedLocal(id) {
+  const slot = locals.get(id);
+  if (!slot || !slot.ready || slot.busy || !curSpec || !pdc.running()) return;
+  const c = pdc.next(id, now());
+  if (!c) return;
+  slot.busy = true;
+  slot.token += 1;
+  const token = slot.token;
+  const run = runId;
+  if (curSpec.kind === "custom") {
+    slot.timer = setTimeout(() => {
+      if (run !== runId || token !== slot.token) return;
+      clearTimeout(slot.timer);
+      locals.delete(id);
+      try { slot.worker.terminate(); } catch (_) {}
+      pdc.drop(id);
+      failRun("your function took longer than " + (CUSTOM_LIMIT_MS / 1000) + " seconds on one slice");
+    }, CUSTOM_LIMIT_MS);
+    slot.worker.postMessage({
+      t: "js", code: curCode, lo: curSpec.offset + c.lo, hi: curSpec.offset + c.hi,
+      i: c.i, run: run, token: token,
+    });
+  } else {
+    slot.worker.postMessage({
+      t: "wasm", kind: curSpec.kind, param: curSpec.param, i: c.i, lo: c.lo, hi: c.hi,
+      run: run, token: token,
+    });
+  }
+}
+
+function feedLocals() {
+  for (const id of locals.keys()) feedLocal(id);
+}
+
+function onLocalCrash(id, msg) {
+  const slot = locals.get(id);
+  if (!slot) return;
+  clearTimeout(slot.timer);
+  locals.delete(id);
+  try { slot.worker.terminate(); } catch (_) {}
+  pdc.drop(id);
+  if (pdc.running()) failRun(msg);
+  else setStatus("A local worker stopped (" + msg + ").");
+  for (const other of locals.keys()) feedLocal(other);
+  if (pdc.running()) kickLocal();
+  broadcast(true);
+}
+
+function onLocalMessage(id, m) {
+  const slot = locals.get(id);
+  if (!slot) return;
+  if (m.run !== runId || m.token !== slot.token) return;
+  if (m.t === "done") {
+    clearTimeout(slot.timer);
+    slot.busy = false;
+    finishChunk(id, m.i, m.n, m.d);
+    broadcast(false);
+    feedLocal(id);
+  } else if (m.t === "fail") {
+    clearTimeout(slot.timer);
+    slot.busy = false;
+    failRun(String(m.msg || "a local worker could not finish").slice(0, 160));
+  }
+}
+
+function spawnOne() {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker("worker.js");
+    let settled = false;
+    const finish = (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(bootTimer);
+      worker.terminate();
+      reject(err);
+    };
+    const bootTimer = setTimeout(() => finish(new Error("it took too long to start")), 20000);
+    worker.onerror = (ev) => {
+      ev.preventDefault();
+      finish(new Error(ev.message || "the worker stopped"));
+    };
+    worker.onmessage = (ev) => {
+      const m = ev.data;
+      if (m.t === "ready") {
+        if (settled) return;
+        settled = true;
+        clearTimeout(bootTimer);
+        const id = pdc.addUnit("local " + nextLocalNumber++);
+        const slot = { worker: worker, ready: true, busy: false, token: 0, timer: 0 };
+        locals.set(id, slot);
+        worker.onmessage = (e2) => onLocalMessage(id, e2.data);
+        worker.onerror = (ev) => {
+          ev.preventDefault();
+          onLocalCrash(id, ev.message || "a local worker stopped");
+        };
+        broadcast(true);
+        if (pdc.running()) feedLocal(id);
+        setStatus("A local worker joined. " + (1 + locals.size) + " units are in the rack.");
+        resolve(id);
+      } else if (m.t === "fail") {
+        finish(new Error(m.msg || "the worker stopped"));
+      }
+    };
+    worker.postMessage({ t: "boot" });
+  });
+}
+
+async function addLocalWorker() {
+  if (spawning || locals.size >= localCap()) return false;
+  spawning = true;
+  refreshLocal();
+  try {
+    await spawnOne();
+    return true;
+  } catch (err) {
+    setStatus("Could not add a local worker (" + err.message + ").");
+    return false;
+  } finally {
+    spawning = false;
+    refreshLocal();
+  }
+}
+
+async function runWithTwo() {
+  if (spawning || pdc.running()) return;
+  if (locals.size < 1) {
+    const ok = await addLocalWorker();
+    if (!ok) return;
+  }
+  startJob();
+}
+
 function startJob(from) {
   if (pdc.running()) return;
   let pick;
@@ -384,8 +536,13 @@ function startJob(from) {
   pdc.configure(pick.spec);
   if (curSpec.kind === "mandel") resetFractal(); else $("fractalBox").hidden = true;
   pdc.start(now());
+  for (const slot of locals.values()) {
+    clearTimeout(slot.timer);
+    slot.busy = false;
+  }
   for (const id of peers.keys()) announceJob(id);
   for (const id of peers.keys()) feed(id);
+  feedLocals();
   broadcast(true);
   kickLocal();
 }
@@ -394,6 +551,7 @@ let invitePc = null, inviteCh = null;
 
 async function makeInvite() {
   $("copyInvite").disabled = true;
+  $("copyCode").disabled = true;
   $("inviteWait").textContent = "Preparing an invite...";
   const pc = new RTCPeerConnection({ iceServers: ICE });
   const ch = pc.createDataChannel("work");
@@ -401,11 +559,14 @@ async function makeInvite() {
   wireHostChannel(pc, ch);
   await pc.setLocalDescription(await pc.createOffer());
   await waitForAddresses(pc);
-  const link = location.href.split("#")[0] + "#join=" + await packDesc(pc.localDescription);
+  const code = await packDesc(pc.localDescription);
+  const link = location.href.split("#")[0] + "#join=" + code;
   drawQr($("inviteQr"), link);
   $("inviteQr").dataset.link = link;
+  $("inviteQr").dataset.code = code;
   $("copyInvite").disabled = false;
-  $("inviteWait").textContent = "Scan with the phone's normal camera app.";
+  $("copyCode").disabled = false;
+  $("inviteWait").textContent = "Scan with the phone's camera, or copy the pairing link.";
 }
 
 function wireHostChannel(pc, ch) {
@@ -440,6 +601,7 @@ function wireHostChannel(pc, ch) {
       const p = peers.get(id);
       if (p) p.ready = false;
       for (const other of peers.keys()) feed(other);
+      feedLocals();
       if (pdc.running()) kickLocal();
       setStatus("The other device did not want to run that code, so it sits this one out.");
       broadcast(true);
@@ -455,6 +617,7 @@ function wireHostChannel(pc, ch) {
     pdc.drop(id);
     setStatus("A device left. Its unfinished chunks went back in the queue.");
     for (const other of peers.keys()) feed(other);
+    feedLocals();
     if (pdc.running()) kickLocal();
     broadcast(true);
   };
@@ -514,6 +677,7 @@ function startHost() {
   pdc.newJob(first.n, first.chunk);
   myId = pdc.addUnit(deviceKind());
   $("host").hidden = false;
+  $("local").hidden = false;
   $("picker").hidden = false;
   $("customCode").value = EXAMPLE;
   $("resetExample").onclick = () => { $("customCode").value = EXAMPLE; };
@@ -525,9 +689,16 @@ function startHost() {
   $("connect").onclick = () => acceptAnswer($("answerIn").value);
   $("scan").onclick = startCamera;
   $("copyInvite").onclick = async () => {
-    await copyText($("inviteQr").dataset.link);
-    $("inviteWait").textContent = "Link copied. Open it in another tab or on another device.";
+    await copyText($("inviteQr").dataset.link || "");
+    $("inviteWait").textContent = "Pairing link copied. Open it in another tab or on another device.";
   };
+  $("copyCode").onclick = async () => {
+    await copyText($("inviteQr").dataset.code || "");
+    $("inviteWait").textContent = "Pairing code copied.";
+  };
+  $("addLocal").onclick = () => { addLocalWorker(); };
+  $("runTwo").onclick = () => { runWithTwo(); };
+  refreshLocal();
   broadcast(true);
   makeInvite().catch((err) => setStatus("Could not prepare an invite: " + err.message));
 }

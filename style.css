@@ -14,6 +14,13 @@ button:disabled { opacity: .45; }
 button.big { font-size: 22px; font-weight: bold; padding: 16px 22px; width: 100%; }
 button.mid { font-size: 16px; margin: 4px 0; }
 .rack { font-size: clamp(11px, 2.9vw, 15px); line-height: 1.25; white-space: pre; margin: 10px 0; }
+.local h2 { margin-top: 8px; }
+.localbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.localbtns button { margin: 0; }
+.pairrow { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+.pairside { display: flex; flex-direction: column; align-items: stretch; gap: 8px; flex: 1; min-width: min(100%, 220px); }
+.pairside button { margin: 0; }
+.pairside p { margin: 0; }
 #measure { position: absolute; visibility: hidden; left: -9999px; top: 0; }
 .hint { color: var(--amber); }
 h2 { font-size: 18px; color: var(--amber); margin: 26px 0 6px; }

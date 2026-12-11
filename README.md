@@ -7,10 +7,13 @@ you wrote yourself.
 
 ## Try it
 
-1. Open the page on a computer. It already works alone: pick a job and
-   press **START THE JOB** to watch the one-unit rack work.
+1. Open the page on a computer. Press **RUN WITH 2 WORKERS** to watch
+   this computer split the job across two cores, or press **START THE
+   JOB** to use only this tab. **+ ADD LOCAL WORKER** adds one more core.
 2. To add a phone, scan the QR code with the phone's camera and open the
-   link.
+   link. **COPY PAIRING LINK**, beside the code, copies that same link
+   for another tab or computer. **COPY PAIRING CODE** copies just the
+   invite itself.
 3. The phone shows a reply code. Hold it up to the computer's camera with
    **SCAN THE PHONE'S CODE**, or copy it on the phone and paste it on the
    computer, then press **CONNECT**.
@@ -70,6 +73,11 @@ function work(start, end) {
   the answer and asks for the next one. A faster device comes back
   sooner, so it ends up doing more. If a device leaves, its unfinished
   chunks go back in the queue.
+- **Local workers** are extra cores in the same browser. Each one loads
+  the same job runner and pulls chunks, so a laptop alone can show more
+  than one unit. Each unit has its share and speed, and the bottom of
+  the rack is the combined throughput. A phone joins that same rack
+  through the QR code.
 - **The math, the queue and the rack drawing** are written in Go and
   compiled to WebAssembly (`main.wasm`).
 - **The link is direct** between the devices (WebRTC data channel). There

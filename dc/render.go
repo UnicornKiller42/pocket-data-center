@@ -87,6 +87,7 @@ func Render(s State, you, width int) string {
 		noun = "chunks"
 	}
 	split("ALL", fmt.Sprintf("%d/%d %s", s.Done, s.Chunks, noun))
+	line(fmt.Sprintf("throughput %.1f %s/s", throughput(s), noun))
 	line("    " + Bar(s.Done, s.Chunks, barWidth))
 	for _, l := range resultLines(s) {
 		line(l)
@@ -108,6 +109,15 @@ func Render(s State, you, width int) string {
 	}
 	b.WriteString(rule)
 	return b.String()
+}
+
+// throughput is the combined speed of every unit, in chunks per second.
+func throughput(s State) float64 {
+	sum := 0.0
+	for _, u := range s.Units {
+		sum += u.Rate
+	}
+	return sum
 }
 
 // Bar draws a progress bar like [####......] for done out of total.
